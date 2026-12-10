@@ -49,6 +49,7 @@ namespace DovizWidget.Services
                         if (string.IsNullOrWhiteSpace(loaded.PinMode)) loaded.PinMode = "Normal";
                         if (string.IsNullOrWhiteSpace(loaded.SelectedAsset)) loaded.SelectedAsset = "USD";
                         if (string.IsNullOrWhiteSpace(loaded.SelectedSourceId)) loaded.SelectedSourceId = "serbest";
+                        if (string.IsNullOrWhiteSpace(loaded.NewsCategory)) loaded.NewsCategory = "Top";
                         if (loaded.Wallpaper == null) loaded.Wallpaper = new WallpaperSettings();
                         loaded.Wallpaper.Normalize();
                         return loaded;

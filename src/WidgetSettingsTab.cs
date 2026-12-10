@@ -35,6 +35,8 @@ namespace DovizWidget.UI
 
         private CheckBox _chkShowBanks;
         private WrapPanel _bankChecksWrap;
+        private Dictionary<string, Button> _wpNewsCatButtons = new Dictionary<string, Button>();
+        private Dictionary<int, Button> _wpNewsCountButtons = new Dictionary<int, Button>();
 
         private Dictionary<int, Button> _widgetRefreshButtons = new Dictionary<int, Button>();
         private Dictionary<PinMode, Button> _widgetPinButtons = new Dictionary<PinMode, Button>();
@@ -83,7 +85,7 @@ namespace DovizWidget.UI
         private void SwitchTab(bool settingsActive)
         {
             _isSettingsTabActive = settingsActive;
-            _ratesTabPanel.Visibility = settingsActive ? Visibility.Collapsed : Visibility.Visible;
+            _ratesTabScroll.Visibility = settingsActive ? Visibility.Collapsed : Visibility.Visible;
             _settingsTabScroll.Visibility = settingsActive ? Visibility.Visible : Visibility.Collapsed;
             UpdateTabButtonStyles();
 
@@ -356,12 +358,51 @@ namespace DovizWidget.UI
             contentStack.Children.Add(_bankChecksWrap);
 
             contentStack.Children.Add(CreateSectionSubLabel("Gösterilecek Detaylar"));
-            var detailWrap = new WrapPanel();
+            var detailWrap = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
             detailWrap.Children.Add(CreateInlineCheck("Düne Göre %", _settings.Wallpaper.ShowChangePercent, v => { _settings.Wallpaper.ShowChangePercent = v; OnWallpaperVisualSettingChanged(); }));
             detailWrap.Children.Add(CreateInlineCheck("Gün İçi Aralık", _settings.Wallpaper.ShowDayRange, v => { _settings.Wallpaper.ShowDayRange = v; OnWallpaperVisualSettingChanged(); }));
             detailWrap.Children.Add(CreateInlineCheck("Alış / Satış", _settings.Wallpaper.ShowBidAsk, v => { _settings.Wallpaper.ShowBidAsk = v; OnWallpaperVisualSettingChanged(); }));
             detailWrap.Children.Add(CreateInlineCheck("Saat Bilgisi", _settings.Wallpaper.ShowTimestamp, v => { _settings.Wallpaper.ShowTimestamp = v; OnWallpaperVisualSettingChanged(); }));
             contentStack.Children.Add(detailWrap);
+
+            contentStack.Children.Add(CreateSectionSubLabel("Google Haberler"));
+            var newsChk = CreateStyledCheckBox("Son dakika haberlerini duvar kağıdında göster", _settings.Wallpaper.ShowNews, v =>
+            {
+                _settings.Wallpaper.ShowNews = v;
+                OnWallpaperVisualSettingChanged();
+            });
+            newsChk.Margin = new Thickness(0, 0, 0, 5);
+            contentStack.Children.Add(newsChk);
+
+            var newsCatGrid = new Grid { Margin = new Thickness(0, 0, 0, 5) };
+            newsCatGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            newsCatGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
+            newsCatGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            newsCatGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
+            newsCatGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            AddWpNewsCatButton(newsCatGrid, 0, "Top", "Gündem");
+            AddWpNewsCatButton(newsCatGrid, 2, "Economy", "Ekonomi");
+            AddWpNewsCatButton(newsCatGrid, 4, "Breaking", "Son Dakika");
+            contentStack.Children.Add(newsCatGrid);
+
+            var newsCountGrid = new Grid();
+            int[] counts = new[] { 3, 4, 5, 6 };
+            for (int i = 0; i < counts.Length; i++)
+            {
+                if (i > 0) newsCountGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
+                newsCountGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                int cnt = counts[i];
+                var btn = CreateChoiceButton(cnt + " Haber", (s, e) =>
+                {
+                    _settings.Wallpaper.NewsCount = cnt;
+                    OnWallpaperVisualSettingChanged();
+                });
+                Grid.SetColumn(btn, i * 2);
+                newsCountGrid.Children.Add(btn);
+                _wpNewsCountButtons[cnt] = btn;
+            }
+            contentStack.Children.Add(newsCountGrid);
 
             root.Children.Add(contentCard);
 
@@ -557,6 +598,19 @@ namespace DovizWidget.UI
             _bgModeButtons[modeKey] = btn;
         }
 
+        private void AddWpNewsCatButton(Grid grid, int col, string catKey, string label)
+        {
+            var btn = CreateChoiceButton(label, async (s, e) =>
+            {
+                _settings.Wallpaper.NewsCategory = catKey;
+                OnWallpaperVisualSettingChanged();
+                await RefreshNewsOnlyAsync(catKey);
+            });
+            Grid.SetColumn(btn, col);
+            grid.Children.Add(btn);
+            _wpNewsCatButtons[catKey] = btn;
+        }
+
         private void AddPinModeChoice(Grid grid, int col, PinMode mode, string label)
         {
             var btn = CreateChoiceButton(label, (s, e) =>
@@ -664,6 +718,14 @@ namespace DovizWidget.UI
             foreach (var kv in _widgetPinButtons)
             {
                 StyleChoiceButton(kv.Value, kv.Key == _pinMode);
+            }
+            foreach (var kv in _wpNewsCatButtons)
+            {
+                StyleChoiceButton(kv.Value, string.Equals(kv.Key, ws.NewsCategory, StringComparison.OrdinalIgnoreCase));
+            }
+            foreach (var kv in _wpNewsCountButtons)
+            {
+                StyleChoiceButton(kv.Value, kv.Key == ws.NewsCount);
             }
         }
 

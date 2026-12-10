@@ -82,10 +82,20 @@ namespace DovizWidget.Models
         }
     }
 
+    public class NewsItem
+    {
+        public string Title { get; set; }
+        public string Source { get; set; }
+        public string Url { get; set; }
+        public DateTime PublishedAt { get; set; }
+        public string TimeLabel { get; set; }
+    }
+
     public class MarketSnapshot
     {
         public DateTime FetchedAt { get; set; }
         public List<MarketQuote> Quotes { get; set; }
+        public List<NewsItem> News { get; set; }
         public string TcmbDateLabel { get; set; }
         public string TcmbPrevDateLabel { get; set; }
         public bool UsedFallback { get; set; }
@@ -94,6 +104,7 @@ namespace DovizWidget.Models
         public MarketSnapshot()
         {
             Quotes = new List<MarketQuote>();
+            News = new List<NewsItem>();
         }
     }
 
@@ -155,6 +166,9 @@ namespace DovizWidget.Models
         public bool ShowDayRange { get; set; }
         public bool ShowBidAsk { get; set; }
         public bool ShowTimestamp { get; set; }
+        public bool ShowNews { get; set; }
+        public int NewsCount { get; set; }
+        public string NewsCategory { get; set; }
 
         public WallpaperSettings()
         {
@@ -179,6 +193,9 @@ namespace DovizWidget.Models
             ShowDayRange = true;
             ShowBidAsk = true;
             ShowTimestamp = true;
+            ShowNews = true;
+            NewsCount = 4;
+            NewsCategory = "Top";
         }
 
         public void Normalize()
@@ -190,6 +207,8 @@ namespace DovizWidget.Models
             if (ScalePercent < 60 || ScalePercent > 170) ScalePercent = 100;
             if (PanelOpacityPercent < 20 || PanelOpacityPercent > 98) PanelOpacityPercent = 84;
             if (UpdateIntervalSeconds < 30 || UpdateIntervalSeconds > 3600) UpdateIntervalSeconds = 60;
+            if (NewsCount < 2 || NewsCount > 8) NewsCount = 4;
+            if (string.IsNullOrWhiteSpace(NewsCategory)) NewsCategory = "Top";
             if (EnabledBankIds == null)
             {
                 EnabledBankIds = new List<string> { "ziraat", "garanti", "akbank", "yapikredi", "vakifbank" };
@@ -208,6 +227,7 @@ namespace DovizWidget.Models
         public string SelectedSourceId { get; set; }
         public bool IsDetailExpanded { get; set; }
         public double Opacity { get; set; }
+        public string NewsCategory { get; set; }
         public WallpaperSettings Wallpaper { get; set; }
 
         public WidgetSettings()
@@ -218,6 +238,7 @@ namespace DovizWidget.Models
             SelectedSourceId = "serbest";
             IsDetailExpanded = true;
             Opacity = 0.96;
+            NewsCategory = "Top";
             Wallpaper = new WallpaperSettings();
         }
     }

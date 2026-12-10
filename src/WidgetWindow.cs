@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -70,6 +71,7 @@ namespace DovizWidget.UI
 
         private readonly SettingsService _settingsService;
         private readonly MarketDataService _marketService;
+        private readonly NewsService _newsService;
         private readonly WallpaperService _wallpaperService;
         private readonly WidgetSettings _settings;
         private readonly DispatcherTimer _refreshTimer;
@@ -88,6 +90,7 @@ namespace DovizWidget.UI
         private Button _tabRatesBtn;
         private Button _tabSettingsBtn;
         private StackPanel _ratesTabPanel;
+        private ScrollViewer _ratesTabScroll;
         private ScrollViewer _settingsTabScroll;
 
         // UI Elements
@@ -126,6 +129,8 @@ namespace DovizWidget.UI
         private TextBlock _sparklineInfoText;
 
         private StackPanel _sourcesListPanel;
+        private StackPanel _newsListPanel;
+        private Dictionary<string, Button> _newsCatButtons = new Dictionary<string, Button>();
         private TextBlock _footerStatusText;
 
         private Forms.NotifyIcon _trayIcon;
@@ -136,6 +141,7 @@ namespace DovizWidget.UI
             _settingsService = new SettingsService();
             _settings = _settingsService.LoadSettings();
             _marketService = new MarketDataService(_settingsService);
+            _newsService = new NewsService();
             _wallpaperService = new WallpaperService(_settingsService.AppDataDir);
             _wallpaperService.CaptureOriginalWallpaperIfNeeded(_settings.Wallpaper);
             _settingsService.SaveSettings(_settings);
@@ -268,6 +274,7 @@ namespace DovizWidget.UI
             }
             if (_trayDrawingIcon != null) _trayDrawingIcon.Dispose();
             _marketService.Dispose();
+            _newsService.Dispose();
         }
 
         private void BuildUi()
@@ -308,7 +315,16 @@ namespace DovizWidget.UI
             _ratesTabPanel.Children.Add(BuildQuickMarketStrip());
             _ratesTabPanel.Children.Add(BuildDetailDrawer());
             _ratesTabPanel.Children.Add(BuildSourcesSection());
-            mainStack.Children.Add(_ratesTabPanel);
+            _ratesTabPanel.Children.Add(BuildNewsSection());
+
+            _ratesTabScroll = new ScrollViewer
+            {
+                MaxHeight = Math.Max(420, SystemParameters.WorkArea.Height - 96),
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = _ratesTabPanel
+            };
+            mainStack.Children.Add(_ratesTabScroll);
 
             _settingsTabScroll = BuildSettingsTab();
             _settingsTabScroll.Visibility = Visibility.Collapsed;
@@ -883,6 +899,187 @@ namespace DovizWidget.UI
             g.Children.Add(tb);
         }
 
+        private UIElement BuildNewsSection()
+        {
+            var container = new Border
+            {
+                CornerRadius = new CornerRadius(11),
+                Background = new SolidColorBrush(Color.FromArgb(185, 19, 27, 44)),
+                BorderBrush = new SolidColorBrush(BorderSubtleColor),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(8, 7, 8, 7),
+                Margin = new Thickness(0, 0, 0, 6)
+            };
+
+            var stack = new StackPanel();
+
+            var head = new Grid { Margin = new Thickness(4, 0, 2, 5) };
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            head.Children.Add(new TextBlock
+            {
+                Text = "📰 GOOGLE SON DAKİKA",
+                Foreground = new SolidColorBrush(GoldAccent),
+                FontSize = 9.5,
+                FontWeight = FontWeights.Bold,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+
+            var catPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            AddNewsCategoryPill(catPanel, "Top", "Gündem");
+            AddNewsCategoryPill(catPanel, "Economy", "Ekonomi");
+            AddNewsCategoryPill(catPanel, "Breaking", "Son Dakika");
+            Grid.SetColumn(catPanel, 1);
+            head.Children.Add(catPanel);
+            stack.Children.Add(head);
+
+            _newsListPanel = new StackPanel();
+            _newsListPanel.Children.Add(new TextBlock
+            {
+                Text = "Google Haberler yükleniyor...",
+                Foreground = new SolidColorBrush(TextMutedColor),
+                FontSize = 10,
+                Margin = new Thickness(4, 2, 4, 2)
+            });
+            stack.Children.Add(_newsListPanel);
+
+            container.Child = stack;
+            UpdateNewsCategoryButtonStyles();
+            return container;
+        }
+
+        private void AddNewsCategoryPill(StackPanel parent, string catKey, string label)
+        {
+            var btn = CreateHeaderButton(label, label + " haberleri", async (s, e) =>
+            {
+                _settings.NewsCategory = catKey;
+                _settingsService.SaveSettings(_settings);
+                UpdateNewsCategoryButtonStyles();
+                await RefreshNewsOnlyAsync(catKey);
+            });
+            btn.Width = double.NaN;
+            btn.Height = 18;
+            btn.Padding = new Thickness(6, 1, 6, 1);
+            btn.FontSize = 9;
+            btn.Margin = new Thickness(3, 0, 0, 0);
+            parent.Children.Add(btn);
+            _newsCatButtons[catKey] = btn;
+        }
+
+        private void UpdateNewsCategoryButtonStyles()
+        {
+            string cur = string.IsNullOrWhiteSpace(_settings.NewsCategory) ? "Top" : _settings.NewsCategory;
+            foreach (var kv in _newsCatButtons)
+            {
+                bool active = string.Equals(kv.Key, cur, StringComparison.OrdinalIgnoreCase);
+                kv.Value.Background = new SolidColorBrush(active
+                    ? Color.FromArgb(200, 120, 75, 12)
+                    : Color.FromArgb(120, 30, 41, 59));
+                kv.Value.BorderBrush = new SolidColorBrush(active
+                    ? GoldAccent
+                    : Color.FromArgb(50, 148, 163, 184));
+                kv.Value.Foreground = new SolidColorBrush(active ? TextPrimaryColor : TextSecondaryColor);
+            }
+        }
+
+        private async Task RefreshNewsOnlyAsync(string category)
+        {
+            var items = await _newsService.FetchNewsAsync(category, 8);
+            if (_snapshot != null && items != null && items.Count > 0)
+            {
+                _snapshot.News = items;
+                RenderNewsList();
+                if (_isSettingsTabActive) UpdateWallpaperPreview();
+            }
+        }
+
+        private void RenderNewsList()
+        {
+            if (_newsListPanel == null) return;
+            _newsListPanel.Children.Clear();
+
+            var items = (_snapshot != null && _snapshot.News != null) ? _snapshot.News : null;
+            if (items == null || items.Count == 0)
+            {
+                _newsListPanel.Children.Add(new TextBlock
+                {
+                    Text = "Şu an haber alınamadı.",
+                    Foreground = new SolidColorBrush(TextMutedColor),
+                    FontSize = 10,
+                    Margin = new Thickness(4, 2, 4, 2)
+                });
+                return;
+            }
+
+            int limit = Math.Min(4, items.Count);
+            for (int i = 0; i < limit; i++)
+            {
+                var item = items[i];
+                var row = new Border
+                {
+                    CornerRadius = new CornerRadius(6),
+                    Background = Brushes.Transparent,
+                    Padding = new Thickness(5, 3, 5, 3),
+                    Margin = new Thickness(0, 1, 0, 1),
+                    Cursor = Cursors.Hand,
+                    ToolTip = item.Title + "\n(" + item.Source + " · " + item.TimeLabel + ")\nHaberin tamamını açmak için tıklayın"
+                };
+
+                var g = new Grid();
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var dot = new Ellipse
+                {
+                    Width = 5,
+                    Height = 5,
+                    Fill = new SolidColorBrush(i == 0 ? GoldAccent : UsdAccent),
+                    Margin = new Thickness(0, 5, 6, 0),
+                    VerticalAlignment = VerticalAlignment.Top
+                };
+                g.Children.Add(dot);
+
+                var titleTb = new TextBlock
+                {
+                    Text = item.Title,
+                    Foreground = new SolidColorBrush(TextPrimaryColor),
+                    FontSize = 10.5,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                Grid.SetColumn(titleTb, 1);
+                g.Children.Add(titleTb);
+
+                var metaTb = new TextBlock
+                {
+                    Text = item.Source + " · " + item.TimeLabel,
+                    Foreground = new SolidColorBrush(TextMutedColor),
+                    FontSize = 9,
+                    Margin = new Thickness(8, 0, 0, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                Grid.SetColumn(metaTb, 2);
+                g.Children.Add(metaTb);
+
+                string targetUrl = item.Url;
+                row.MouseLeftButtonUp += (s, e) =>
+                {
+                    e.Handled = true;
+                    if (!string.IsNullOrWhiteSpace(targetUrl))
+                    {
+                        try { Process.Start(new ProcessStartInfo(targetUrl) { UseShellExecute = true }); } catch { }
+                    }
+                };
+                row.MouseEnter += (s, e) => row.Background = new SolidColorBrush(Color.FromArgb(40, 148, 163, 184));
+                row.MouseLeave += (s, e) => row.Background = Brushes.Transparent;
+
+                row.Child = g;
+                _newsListPanel.Children.Add(row);
+            }
+        }
+
         private UIElement BuildFooterBar()
         {
             var grid = new Grid();
@@ -953,7 +1150,20 @@ namespace DovizWidget.UI
             {
                 bool needAllBanks = includeAllBankChanges ||
                     (_settings.Wallpaper != null && _settings.Wallpaper.Enabled && _settings.Wallpaper.ShowBanks && _settings.Wallpaper.ShowChangePercent);
-                var snap = await _marketService.FetchSnapshotAsync(_selectedAsset, needAllBanks);
+                var prevNews = _snapshot != null ? _snapshot.News : null;
+                string newsCat = (_isSettingsTabActive && _settings.Wallpaper != null)
+                    ? _settings.Wallpaper.NewsCategory
+                    : _settings.NewsCategory;
+                var marketTask = _marketService.FetchSnapshotAsync(_selectedAsset, needAllBanks);
+                var newsTask = _newsService.FetchNewsAsync(newsCat, 8);
+                await Task.WhenAll(marketTask, newsTask);
+
+                var snap = marketTask.Result;
+                if (newsTask.Result != null && newsTask.Result.Count > 0)
+                    snap.News = newsTask.Result;
+                else if (prevNews != null)
+                    snap.News = prevNews;
+
                 _snapshot = snap;
                 RenderSnapshot();
                 UpdateTrayTooltip();
@@ -1044,7 +1254,10 @@ namespace DovizWidget.UI
             // 4. Sources Comparison Table
             RenderSourcesList();
 
-            // 5. Refresh live wallpaper preview if settings tab is open
+            // 5. Google Breaking News
+            RenderNewsList();
+
+            // 6. Refresh live wallpaper preview if settings tab is open
             if (_isSettingsTabActive)
             {
                 UpdateWallpaperPreview();

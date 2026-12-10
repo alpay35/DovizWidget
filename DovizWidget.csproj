@@ -26,6 +26,7 @@
     <Compile Include="src\Models.cs" />
     <Compile Include="src\SettingsService.cs" />
     <Compile Include="src\MarketDataService.cs" />
+    <Compile Include="src\NewsService.cs" />
     <Compile Include="src\WallpaperService.cs" />
     <Compile Include="src\IconHelper.cs" />
     <Compile Include="src\WidgetWindow.cs" />

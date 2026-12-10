@@ -11,6 +11,9 @@ Windows masaüstünde widget veya otomatik güncellenen **canlı duvar kağıdı
   - **5 Büyük Banka:** Ziraat Bankası, Garanti BBVA, Akbank, Yapı Kredi, VakıfBank (Alış, Satış, Makas %, Düne Göre Değişim %)
 - **Tıklanabilir Gün İçi Hareket Aralığı & Detay Paneli:**
   - USD, EUR veya Gram Altın kartına ya da tablodaki herhangi bir banka/piyasa satırına tıkladığınızda **Gün İçi Hareket Aralığı** (En Düşük – Anlık Pozisyon – En Yüksek) çubuğu, **Düne Göre Değişim Oranı**, **Dünkü Kapanış Referansı** ve gün içi **Mini Hareket Grafiği (Sparkline)** görüntülenir.
+- **Google Son Dakika Haberleri ([NewsService.cs](file:///C:/Users/Atarici/Documents/Projelerim/DovizWidget/src/NewsService.cs)):**
+  - Kur bilgisinin hemen altında Google Haberler RSS üzerinden anlık **Gündem**, **Ekonomi** veya **Son Dakika** başlıklarını (kaynak ve saat bilgisiyle) gösterir.
+  - Widget üzerinde herhangi bir habere tıklayarak tarayıcıda açabilir, Ayarlar sekmesinden duvar kağıdında gösterilecek haber sayısını (3–6) ve kategorisini seçebilirsiniz.
 - **Gerçek Windows Duvar Kağıdı Modu & Ayarlar Sekmesi:**
   - **Duvar Kağıdı & Ayarlar** sekmesinden canlı önizleme ile panelin **konumunu** (Sol/Sağ/Orta hazır konumlar + X/Y % kaydırıcıları), **boyutunu** (%65–%160 ölçek), **şeffaflığını**, **arka plan görselini** (mevcut duvar kağıdınız, koyu finans teması veya özel görsel) ve **içeriğini** (USD, EUR, Altın, Serbest Piyasa, Kapalıçarşı, TCMB, bankalar, % değişim, gün içi aralık, alış/satış) özelleştirebilirsiniz.
   - İlk uygulamadan önce mevcut duvar kağıdınız yedeklenir; **Orijinale Dön** düğmesiyle tek tıkla eski duvar kağıdınıza dönebilirsiniz.

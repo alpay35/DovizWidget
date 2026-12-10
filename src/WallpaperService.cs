@@ -361,14 +361,18 @@ namespace DovizWidget.Services
         {
             var assets = GetEnabledAssets(ws);
             var rows = GetEnabledSources(ws);
+            var newsList = (ws.ShowNews && snapshot != null && snapshot.News != null)
+                ? snapshot.News.Take(ws.NewsCount).ToList()
+                : new List<NewsItem>();
 
             float u = (float)((height / 1080.0) * (ws.ScalePercent / 100.0));
             if (u < 0.35f) u = 0.35f;
 
             bool hasHero = assets.Count > 0;
             bool hasTable = rows.Count > 0 && assets.Count > 0;
+            bool hasNews = ws.ShowNews && newsList.Count > 0;
 
-            float baseW = assets.Count >= 3 ? 520f : (assets.Count == 2 ? 440f : 380f);
+            float baseW = assets.Count >= 3 ? 520f : (assets.Count == 2 ? 440f : (hasNews ? 450f : 380f));
             float cardW = Math.Min(safeArea.Width - 20f * u, baseW * u);
             float pad = 16f * u;
 
@@ -386,9 +390,15 @@ namespace DovizWidget.Services
             float tableHeaderH = hasTable ? 22f * u : 0f;
             float rowH = ws.ShowBidAsk ? 30f * u : 23f * u;
             float tableH = hasTable ? (tableHeaderH + rows.Count * rowH + 10f * u) : 0f;
-            float emptyH = (!hasHero && !hasTable) ? 44f * u : 0f;
 
-            float cardH = pad * 2 + headerH + heroH + tableH + emptyH;
+            float newsHeaderH = hasNews ? 22f * u : 0f;
+            float newsRowH = 22f * u;
+            float newsGap = (hasNews && (hasHero || hasTable)) ? 8f * u : 0f;
+            float newsH = hasNews ? (newsGap + newsHeaderH + newsList.Count * newsRowH + 8f * u) : 0f;
+
+            float emptyH = (!hasHero && !hasTable && !hasNews) ? 44f * u : 0f;
+
+            float cardH = pad * 2 + headerH + heroH + tableH + newsH + emptyH;
             if (cardH > safeArea.Height - 16f * u)
             {
                 float shrink = (safeArea.Height - 16f * u) / cardH;
@@ -400,8 +410,12 @@ namespace DovizWidget.Services
                 tableHeaderH *= shrink;
                 rowH *= shrink;
                 tableH *= shrink;
+                newsHeaderH *= shrink;
+                newsRowH *= shrink;
+                newsGap *= shrink;
+                newsH *= shrink;
                 emptyH *= shrink;
-                cardH = pad * 2 + headerH + heroH + tableH + emptyH;
+                cardH = pad * 2 + headerH + heroH + tableH + newsH + emptyH;
             }
 
             float margin = 20f * u;
@@ -440,12 +454,12 @@ namespace DovizWidget.Services
             DrawCardHeader(g, snapshot, ws, innerX, curY, innerW, u);
             curY += headerH;
 
-            if (!hasHero && !hasTable)
+            if (!hasHero && !hasTable && !hasNews)
             {
                 using (var f = new Font("Segoe UI", 11f * u, System.Drawing.FontStyle.Regular, GraphicsUnit.Pixel))
                 using (var br = new SolidBrush(Color.FromArgb(200, 148, 163, 184)))
                 {
-                    g.DrawString("Ayarlar sekmesinden en az bir varlık veya kaynak seçin.", f, br, innerX, curY + 8f * u);
+                    g.DrawString("Ayarlar sekmesinden en az bir varlık, kaynak veya haber seçin.", f, br, innerX, curY + 8f * u);
                 }
                 return;
             }
@@ -469,6 +483,14 @@ namespace DovizWidget.Services
             if (hasTable)
             {
                 DrawSourcesTable(g, snapshot, ws, assets, rows, innerX, curY, innerW, tableHeaderH, rowH, u, bgAlpha);
+                curY += tableH;
+            }
+
+            // Google Breaking News Box
+            if (hasNews)
+            {
+                curY += newsGap;
+                DrawNewsBox(g, ws, newsList, innerX, curY, innerW, newsHeaderH, newsRowH, u, bgAlpha);
             }
         }
 
@@ -726,6 +748,86 @@ namespace DovizWidget.Services
                             }
                         }
                     }
+
+                    curY += rowH;
+                }
+            }
+        }
+
+        private void DrawNewsBox(
+            Graphics g,
+            WallpaperSettings ws,
+            List<NewsItem> newsList,
+            float x,
+            float y,
+            float w,
+            float headerH,
+            float rowH,
+            float u,
+            int bgAlpha)
+        {
+            float boxH = headerH + newsList.Count * rowH + 8f * u;
+            using (var boxPath = CreateRoundedRectF(new RectangleF(x, y, w, boxH), 10f * u))
+            using (var boxBrush = new SolidBrush(Color.FromArgb(Math.Min(230, bgAlpha), 17, 24, 39)))
+            using (var boxPen = new Pen(Color.FromArgb(75, 148, 163, 184), Math.Max(1f, 0.8f * u)))
+            {
+                g.FillPath(boxBrush, boxPath);
+                g.DrawPath(boxPen, boxPath);
+            }
+
+            float padX = 10f * u;
+            float curY = y + 5f * u;
+            string headTitle = NewsService.GetCategoryDisplayTitle(ws.NewsCategory);
+
+            using (var headFont = new Font("Segoe UI", 9.2f * u, System.Drawing.FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var headBrush = new SolidBrush(Color.FromArgb(240, 245, 158, 11)))
+            {
+                g.DrawString(headTitle, headFont, headBrush, x + padX, curY);
+            }
+
+            curY += headerH - 2f * u;
+
+            using (var titleFont = new Font("Segoe UI", 10f * u, System.Drawing.FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var metaFont = new Font("Segoe UI", 8.8f * u, System.Drawing.FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var titleBrush = new SolidBrush(Color.FromArgb(245, 226, 232, 240)))
+            using (var metaBrush = new SolidBrush(Color.FromArgb(190, 148, 163, 184)))
+            using (var divPen = new Pen(Color.FromArgb(30, 148, 163, 184), 1f))
+            {
+                var sfEllipsis = new StringFormat
+                {
+                    Trimming = StringTrimming.EllipsisCharacter,
+                    FormatFlags = StringFormatFlags.NoWrap
+                };
+                var sfRight = new StringFormat
+                {
+                    Alignment = StringAlignment.Far,
+                    FormatFlags = StringFormatFlags.NoWrap
+                };
+
+                for (int i = 0; i < newsList.Count; i++)
+                {
+                    var item = newsList[i];
+                    if (i > 0)
+                    {
+                        g.DrawLine(divPen, x + padX, curY, x + w - padX, curY);
+                    }
+
+                    Color dotColor = i == 0
+                        ? Color.FromArgb(255, 245, 158, 11)
+                        : Color.FromArgb(255, 56, 189, 248);
+                    float dotD = 5f * u;
+                    using (var dotBrush = new SolidBrush(dotColor))
+                    {
+                        g.FillEllipse(dotBrush, x + padX, curY + (rowH - dotD) / 2f, dotD, dotD);
+                    }
+
+                    string meta = item.Source + " · " + item.TimeLabel;
+                    float metaW = Math.Min(w * 0.34f, g.MeasureString(meta, metaFont).Width + 8f * u);
+                    float titleX = x + padX + dotD + 7f * u;
+                    float titleW = Math.Max(40f * u, w - padX * 2f - dotD - 7f * u - metaW - 6f * u);
+
+                    g.DrawString(item.Title, titleFont, titleBrush, new RectangleF(titleX, curY + 3f * u, titleW, rowH - 2f * u), sfEllipsis);
+                    g.DrawString(meta, metaFont, metaBrush, new RectangleF(x + w - padX - metaW, curY + 4f * u, metaW, rowH - 2f * u), sfRight);
 
                     curY += rowH;
                 }

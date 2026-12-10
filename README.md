@@ -29,3 +29,21 @@ Kaynak koddan yeniden derlemek için (.NET Framework 4.8 yerleşik `csc.exe` kul
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
+
+### Kod İmzalama (Code Signing)
+Ticari bir Code Signing sertifikanız (PFX dosyası veya Windows Sertifika Deposu thumbprint'i) varsa `build.ps1` üzerinden doğrudan imzalayabilirsiniz (`signtool.exe` yoksa yerleşik PowerShell `Set-AuthenticodeSignature` kullanılır):
+```powershell
+# PFX sertifika dosyası ile
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -PfxPath "C:\yol\sertifika.pfx" -PfxPassword "sifre"
+
+# Sertifika deposu thumbprint ile (örn. donanım token / Trusted Signing)
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -CertThumbprint "THUMBPRINT"
+```
+
+### MSIX / Microsoft Store Paketleme
+`packaging/AppxManifest.xml`, `app.manifest` ve `assets/` altındaki Store logoları Microsoft Store (Desktop Bridge) dağıtımı için hazırdır. Microsoft Store'a yüklenen MSIX paketleri Microsoft tarafından imzalandığı için Windows 11 **Akıllı Uygulama Denetimi (Smart App Control)** açık bilgisayarlarda da ek sertifika satın almadan güvenle çalışır.
+
+MSIX paketi üretmek için Windows SDK (`winget install Microsoft.WindowsSDK.10.0.26100`) kurulu iken:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\packaging\package-msix.ps1 -Publisher "CN=XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX"
+```

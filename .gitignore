@@ -1,7 +1,10 @@
 bin/
 obj/
 .vs/
+packaging/stage/
 *.user
 *.suo
 *.pdb
 *.exe
+*.msix
+

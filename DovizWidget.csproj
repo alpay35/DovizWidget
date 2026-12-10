@@ -8,6 +8,8 @@
     <AssemblyName>DovizWidget</AssemblyName>
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <OutputPath>bin\Release\</OutputPath>
+    <ApplicationIcon>assets\DovizWidget.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="PresentationCore" />
@@ -23,6 +25,7 @@
     <Reference Include="WindowsBase" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="src\AssemblyInfo.cs" />
     <Compile Include="src\Models.cs" />
     <Compile Include="src\SettingsService.cs" />
     <Compile Include="src\MarketDataService.cs" />
@@ -32,6 +35,9 @@
     <Compile Include="src\WidgetWindow.cs" />
     <Compile Include="src\WidgetSettingsTab.cs" />
     <Compile Include="src\Program.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="assets\DovizWidget.ico" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

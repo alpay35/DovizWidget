@@ -18,6 +18,11 @@ namespace DovizWidget.Services
         private readonly string _historyPath;
         private readonly JavaScriptSerializer _json;
 
+        public string AppDataDir
+        {
+            get { return _appDataDir; }
+        }
+
         public SettingsService()
         {
             _appDataDir = Path.Combine(
@@ -44,6 +49,8 @@ namespace DovizWidget.Services
                         if (string.IsNullOrWhiteSpace(loaded.PinMode)) loaded.PinMode = "Normal";
                         if (string.IsNullOrWhiteSpace(loaded.SelectedAsset)) loaded.SelectedAsset = "USD";
                         if (string.IsNullOrWhiteSpace(loaded.SelectedSourceId)) loaded.SelectedSourceId = "serbest";
+                        if (loaded.Wallpaper == null) loaded.Wallpaper = new WallpaperSettings();
+                        loaded.Wallpaper.Normalize();
                         return loaded;
                     }
                 }

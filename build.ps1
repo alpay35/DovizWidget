@@ -14,8 +14,10 @@ $Sources = @(
     (Join-Path $Root "src\Models.cs"),
     (Join-Path $Root "src\SettingsService.cs"),
     (Join-Path $Root "src\MarketDataService.cs"),
+    (Join-Path $Root "src\WallpaperService.cs"),
     (Join-Path $Root "src\IconHelper.cs"),
     (Join-Path $Root "src\WidgetWindow.cs"),
+    (Join-Path $Root "src\WidgetSettingsTab.cs"),
     (Join-Path $Root "src\Program.cs")
 )
 

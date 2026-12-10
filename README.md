@@ -1,6 +1,6 @@
-# Döviz & Altın Masaüstü Widget
+# Döviz & Altın Masaüstü Widget & Canlı Duvar Kağıdı
 
-Windows masaüstünde çalışan, anlık **USD**, **EUR** ve **Gram Altın** kurlarını takip eden hafif ve modern masaüstü widget uygulaması.
+Windows masaüstünde widget veya otomatik güncellenen **canlı duvar kağıdı** olarak çalışan, anlık **USD**, **EUR** ve **Gram Altın** kurlarını takip eden hafif masaüstü uygulaması.
 
 ## Özellikler
 
@@ -11,10 +11,11 @@ Windows masaüstünde çalışan, anlık **USD**, **EUR** ve **Gram Altın** kur
   - **5 Büyük Banka:** Ziraat Bankası, Garanti BBVA, Akbank, Yapı Kredi, VakıfBank (Alış, Satış, Makas %, Düne Göre Değişim %)
 - **Tıklanabilir Gün İçi Hareket Aralığı & Detay Paneli:**
   - USD, EUR veya Gram Altın kartına ya da tablodaki herhangi bir banka/piyasa satırına tıkladığınızda **Gün İçi Hareket Aralığı** (En Düşük – Anlık Pozisyon – En Yüksek) çubuğu, **Düne Göre Değişim Oranı**, **Dünkü Kapanış Referansı** ve gün içi **Mini Hareket Grafiği (Sparkline)** görüntülenir.
+- **Gerçek Windows Duvar Kağıdı Modu & Ayarlar Sekmesi:**
+  - **Duvar Kağıdı & Ayarlar** sekmesinden canlı önizleme ile panelin **konumunu** (Sol/Sağ/Orta hazır konumlar + X/Y % kaydırıcıları), **boyutunu** (%65–%160 ölçek), **şeffaflığını**, **arka plan görselini** (mevcut duvar kağıdınız, koyu finans teması veya özel görsel) ve **içeriğini** (USD, EUR, Altın, Serbest Piyasa, Kapalıçarşı, TCMB, bankalar, % değişim, gün içi aralık, alış/satış) özelleştirebilirsiniz.
+  - İlk uygulamadan önce mevcut duvar kağıdınız yedeklenir; **Orijinale Dön** düğmesiyle tek tıkla eski duvar kağıdınıza dönebilirsiniz.
 - **Masaüstü Widget Davranışı:**
-  - Sürükleyip masaüstünde istediğiniz konuma yerleştirebilirsiniz (konum otomatik kaydedilir).
-  - Üstteki sabitleme düğmesiyle **Normal**, **Her Zaman Üstte** veya **Masaüstüne Sabitle** (`Win+D` ile gizlenmeyen masaüstü katmanı) modları arasında geçiş yapabilirsiniz.
-  - Sistem tepsisi (System Tray) simgesi üzerinden hızlı gizle/göster, yenileme sıklığı (15 sn – 5 dk), şeffaflık ayarı ve **Windows ile Başlat** seçeneği bulunur.
+  - Sürüklenebilir çerçevesiz koyu cam tasarım, **Normal / Her Zaman Üstte / Masaüstüne Sabitle** modları, sistem tepsisi (tray) desteği ve **Windows ile Başlat** seçeneği.
 
 ## Çalıştırma ve Derleme
 

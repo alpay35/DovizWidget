@@ -128,6 +128,75 @@ namespace DovizWidget.Models
         }
     }
 
+    public class WallpaperSettings
+    {
+        public bool Enabled { get; set; }
+        public string BackgroundMode { get; set; }
+        public string CustomImagePath { get; set; }
+        public string OriginalWallpaperPath { get; set; }
+        public string OriginalBackupFile { get; set; }
+        public string PositionPreset { get; set; }
+        public double PositionXPercent { get; set; }
+        public double PositionYPercent { get; set; }
+        public int ScalePercent { get; set; }
+        public int PanelOpacityPercent { get; set; }
+        public int UpdateIntervalSeconds { get; set; }
+
+        // Content toggles
+        public bool ShowUsd { get; set; }
+        public bool ShowEur { get; set; }
+        public bool ShowAltin { get; set; }
+        public bool ShowSerbest { get; set; }
+        public bool ShowKapalicarsi { get; set; }
+        public bool ShowTcmb { get; set; }
+        public bool ShowBanks { get; set; }
+        public List<string> EnabledBankIds { get; set; }
+        public bool ShowChangePercent { get; set; }
+        public bool ShowDayRange { get; set; }
+        public bool ShowBidAsk { get; set; }
+        public bool ShowTimestamp { get; set; }
+
+        public WallpaperSettings()
+        {
+            Enabled = false;
+            BackgroundMode = "CurrentWallpaper";
+            PositionPreset = "TopRight";
+            PositionXPercent = 100.0;
+            PositionYPercent = 0.0;
+            ScalePercent = 100;
+            PanelOpacityPercent = 84;
+            UpdateIntervalSeconds = 60;
+
+            ShowUsd = true;
+            ShowEur = true;
+            ShowAltin = true;
+            ShowSerbest = true;
+            ShowKapalicarsi = true;
+            ShowTcmb = true;
+            ShowBanks = true;
+            EnabledBankIds = new List<string> { "ziraat", "garanti", "akbank", "yapikredi", "vakifbank" };
+            ShowChangePercent = true;
+            ShowDayRange = true;
+            ShowBidAsk = true;
+            ShowTimestamp = true;
+        }
+
+        public void Normalize()
+        {
+            if (string.IsNullOrWhiteSpace(BackgroundMode)) BackgroundMode = "CurrentWallpaper";
+            if (string.IsNullOrWhiteSpace(PositionPreset)) PositionPreset = "TopRight";
+            if (PositionXPercent < 0.0 || PositionXPercent > 100.0) PositionXPercent = 100.0;
+            if (PositionYPercent < 0.0 || PositionYPercent > 100.0) PositionYPercent = 0.0;
+            if (ScalePercent < 60 || ScalePercent > 170) ScalePercent = 100;
+            if (PanelOpacityPercent < 20 || PanelOpacityPercent > 98) PanelOpacityPercent = 84;
+            if (UpdateIntervalSeconds < 30 || UpdateIntervalSeconds > 3600) UpdateIntervalSeconds = 60;
+            if (EnabledBankIds == null)
+            {
+                EnabledBankIds = new List<string> { "ziraat", "garanti", "akbank", "yapikredi", "vakifbank" };
+            }
+        }
+    }
+
     public class WidgetSettings
     {
         public double Left { get; set; }
@@ -139,6 +208,7 @@ namespace DovizWidget.Models
         public string SelectedSourceId { get; set; }
         public bool IsDetailExpanded { get; set; }
         public double Opacity { get; set; }
+        public WallpaperSettings Wallpaper { get; set; }
 
         public WidgetSettings()
         {
@@ -148,6 +218,7 @@ namespace DovizWidget.Models
             SelectedSourceId = "serbest";
             IsDetailExpanded = true;
             Opacity = 0.96;
+            Wallpaper = new WallpaperSettings();
         }
     }
 }

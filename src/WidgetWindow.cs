@@ -19,7 +19,7 @@ using Forms = System.Windows.Forms;
 
 namespace DovizWidget.UI
 {
-    public class WidgetWindow : Window
+    public partial class WidgetWindow : Window
     {
         private static readonly CultureInfo TrCulture = CultureInfo.GetCultureInfo("tr-TR");
 
@@ -70,6 +70,7 @@ namespace DovizWidget.UI
 
         private readonly SettingsService _settingsService;
         private readonly MarketDataService _marketService;
+        private readonly WallpaperService _wallpaperService;
         private readonly WidgetSettings _settings;
         private readonly DispatcherTimer _refreshTimer;
 
@@ -80,6 +81,14 @@ namespace DovizWidget.UI
         private bool _isDetailExpanded = true;
         private bool _isRefreshing = false;
         private bool _isExiting = false;
+        private bool _isSettingsTabActive = false;
+        private DateTime _lastWallpaperAppliedAt = DateTime.MinValue;
+
+        // Tab containers
+        private Button _tabRatesBtn;
+        private Button _tabSettingsBtn;
+        private StackPanel _ratesTabPanel;
+        private ScrollViewer _settingsTabScroll;
 
         // UI Elements
         private Border _rootBorder;
@@ -127,6 +136,9 @@ namespace DovizWidget.UI
             _settingsService = new SettingsService();
             _settings = _settingsService.LoadSettings();
             _marketService = new MarketDataService(_settingsService);
+            _wallpaperService = new WallpaperService(_settingsService.AppDataDir);
+            _wallpaperService.CaptureOriginalWallpaperIfNeeded(_settings.Wallpaper);
+            _settingsService.SaveSettings(_settings);
 
             ParseInitialSettings();
             InitializeWindow();
@@ -229,6 +241,17 @@ namespace DovizWidget.UI
             _settingsService.SaveSettings(_settings);
         }
 
+        private static bool IsInteractiveControl(DependencyObject dep)
+        {
+            while (dep != null)
+            {
+                if (dep is Slider || dep is ScrollBar || dep is ButtonBase || dep is TextBoxBase)
+                    return true;
+                dep = VisualTreeHelper.GetParent(dep);
+            }
+            return false;
+        }
+
         private void OnWindowClosing(object sender, System.ComponentModel.CancelEventArgs e)
         {
             if (!_isExiting)
@@ -270,7 +293,7 @@ namespace DovizWidget.UI
 
             _rootBorder.MouseLeftButtonDown += (s, e) =>
             {
-                if (e.LeftButton == MouseButtonState.Pressed)
+                if (e.LeftButton == MouseButtonState.Pressed && !IsInteractiveControl(e.OriginalSource as DependencyObject))
                 {
                     try { DragMove(); } catch { }
                 }
@@ -278,10 +301,19 @@ namespace DovizWidget.UI
 
             var mainStack = new StackPanel();
             mainStack.Children.Add(BuildHeaderBar());
-            mainStack.Children.Add(BuildHeroCardsRow());
-            mainStack.Children.Add(BuildQuickMarketStrip());
-            mainStack.Children.Add(BuildDetailDrawer());
-            mainStack.Children.Add(BuildSourcesSection());
+            mainStack.Children.Add(BuildTabBar());
+
+            _ratesTabPanel = new StackPanel();
+            _ratesTabPanel.Children.Add(BuildHeroCardsRow());
+            _ratesTabPanel.Children.Add(BuildQuickMarketStrip());
+            _ratesTabPanel.Children.Add(BuildDetailDrawer());
+            _ratesTabPanel.Children.Add(BuildSourcesSection());
+            mainStack.Children.Add(_ratesTabPanel);
+
+            _settingsTabScroll = BuildSettingsTab();
+            _settingsTabScroll.Visibility = Visibility.Collapsed;
+            mainStack.Children.Add(_settingsTabScroll);
+
             mainStack.Children.Add(BuildFooterBar());
 
             _rootBorder.Child = mainStack;
@@ -338,7 +370,7 @@ namespace DovizWidget.UI
             _refreshBtn.Margin = new Thickness(4, 0, 0, 0);
             right.Children.Add(_refreshBtn);
 
-            var gearBtn = CreateHeaderButton("⚙", "Ayarlar", (s, e) => ShowSettingsMenu((Button)s));
+            var gearBtn = CreateHeaderButton("⚙", "Ayarlar & Duvar Kağıdı sekmesini aç", (s, e) => SwitchTab(!_isSettingsTabActive));
             gearBtn.Margin = new Thickness(4, 0, 0, 0);
             right.Children.Add(gearBtn);
 
@@ -919,15 +951,26 @@ namespace DovizWidget.UI
 
             try
             {
-                var snap = await _marketService.FetchSnapshotAsync(_selectedAsset, includeAllBankChanges);
+                bool needAllBanks = includeAllBankChanges ||
+                    (_settings.Wallpaper != null && _settings.Wallpaper.Enabled && _settings.Wallpaper.ShowBanks && _settings.Wallpaper.ShowChangePercent);
+                var snap = await _marketService.FetchSnapshotAsync(_selectedAsset, needAllBanks);
                 _snapshot = snap;
                 RenderSnapshot();
                 UpdateTrayTooltip();
 
+                if (_settings.Wallpaper != null && _settings.Wallpaper.Enabled)
+                {
+                    if ((DateTime.Now - _lastWallpaperAppliedAt).TotalSeconds >= _settings.Wallpaper.UpdateIntervalSeconds)
+                    {
+                        await ApplyWallpaperNowAsync(false);
+                    }
+                }
+
                 _statusDot.Fill = new SolidColorBrush(string.IsNullOrEmpty(snap.ErrorSummary) ? GreenColor : GoldAccent);
                 _updateTimeText.Text = snap.FetchedAt.ToString("HH:mm:ss");
+                string wpTag = (_settings.Wallpaper != null && _settings.Wallpaper.Enabled) ? " · Duvar Kağıdı: Açık" : "";
                 _footerStatusText.Text = string.IsNullOrEmpty(snap.ErrorSummary)
-                    ? "8 kaynak güncel · Otomatik: " + _settings.RefreshSeconds + " sn"
+                    ? "8 kaynak güncel · " + _settings.RefreshSeconds + " sn" + wpTag
                     : "Kısmi uyarı: " + snap.ErrorSummary;
             }
             catch (Exception ex)
@@ -1000,6 +1043,12 @@ namespace DovizWidget.UI
 
             // 4. Sources Comparison Table
             RenderSourcesList();
+
+            // 5. Refresh live wallpaper preview if settings tab is open
+            if (_isSettingsTabActive)
+            {
+                UpdateWallpaperPreview();
+            }
         }
 
         private void UpdateHeroSelectionVisuals()
@@ -1500,7 +1549,15 @@ namespace DovizWidget.UI
 
             var ctx = new Forms.ContextMenuStrip();
             ctx.Items.Add("Göster / Gizle", null, (s, e) => ToggleVisibility());
+            ctx.Items.Add("Duvar Kağıdı & Ayarlar", null, (s, e) => Dispatcher.Invoke(() =>
+            {
+                if (!IsVisible) ToggleVisibility();
+                SwitchTab(true);
+            }));
             ctx.Items.Add("Şimdi Yenile", null, async (s, e) => await Dispatcher.InvokeAsync(async () => await RefreshDataAsync(true)));
+            ctx.Items.Add(new Forms.ToolStripSeparator());
+            ctx.Items.Add("Duvar Kağıdını Şimdi Güncelle", null, async (s, e) => await Dispatcher.InvokeAsync(async () => await ApplyWallpaperNowAsync(true)));
+            ctx.Items.Add("Orijinal Duvar Kağıdına Dön", null, (s, e) => Dispatcher.Invoke(RestoreOriginalWallpaperNow));
             ctx.Items.Add(new Forms.ToolStripSeparator());
             ctx.Items.Add("Normal Mod", null, (s, e) => Dispatcher.Invoke(() => SetPinMode(PinMode.Normal)));
             ctx.Items.Add("Her Zaman Üstte", null, (s, e) => Dispatcher.Invoke(() => SetPinMode(PinMode.Topmost)));

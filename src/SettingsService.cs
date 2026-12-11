@@ -15,6 +15,7 @@ namespace DovizWidget.Services
 
         private readonly string _appDataDir;
         private readonly string _settingsPath;
+        private readonly string _wallpaperSettingsPath;
         private readonly string _historyPath;
         private readonly JavaScriptSerializer _json;
 
@@ -30,6 +31,7 @@ namespace DovizWidget.Services
                 AppFolderName);
             Directory.CreateDirectory(_appDataDir);
             _settingsPath = Path.Combine(_appDataDir, "settings.json");
+            _wallpaperSettingsPath = Path.Combine(_appDataDir, "wallpaper_settings.json");
             _historyPath = Path.Combine(_appDataDir, "intraday_cache.json");
             _json = new JavaScriptSerializer { MaxJsonLength = 4 * 1024 * 1024 };
         }
@@ -50,7 +52,12 @@ namespace DovizWidget.Services
                         if (string.IsNullOrWhiteSpace(loaded.SelectedAsset)) loaded.SelectedAsset = "USD";
                         if (string.IsNullOrWhiteSpace(loaded.SelectedSourceId)) loaded.SelectedSourceId = "serbest";
                         if (string.IsNullOrWhiteSpace(loaded.NewsCategory)) loaded.NewsCategory = "Top";
-                        if (loaded.Wallpaper == null) loaded.Wallpaper = new WallpaperSettings();
+                        if (loaded.Wallpaper == null || !raw.Contains("\"Wallpaper\""))
+                        {
+                            var wpBackup = LoadStandaloneWallpaperSettings();
+                            if (wpBackup != null) loaded.Wallpaper = wpBackup;
+                            else if (loaded.Wallpaper == null) loaded.Wallpaper = new WallpaperSettings();
+                        }
                         loaded.Wallpaper.Normalize();
                         return loaded;
                     }
@@ -60,7 +67,31 @@ namespace DovizWidget.Services
             {
                 // Return defaults on corrupted settings file.
             }
-            return new WidgetSettings();
+            var def = new WidgetSettings();
+            var standalone = LoadStandaloneWallpaperSettings();
+            if (standalone != null)
+            {
+                standalone.Normalize();
+                def.Wallpaper = standalone;
+            }
+            return def;
+        }
+
+        private WallpaperSettings LoadStandaloneWallpaperSettings()
+        {
+            try
+            {
+                if (File.Exists(_wallpaperSettingsPath))
+                {
+                    string raw = File.ReadAllText(_wallpaperSettingsPath, Encoding.UTF8);
+                    return _json.Deserialize<WallpaperSettings>(raw);
+                }
+            }
+            catch
+            {
+                // Ignore corrupted backup
+            }
+            return null;
         }
 
         public void SaveSettings(WidgetSettings settings)
@@ -69,6 +100,10 @@ namespace DovizWidget.Services
             {
                 string raw = _json.Serialize(settings);
                 File.WriteAllText(_settingsPath, raw, Encoding.UTF8);
+                if (settings != null && settings.Wallpaper != null)
+                {
+                    File.WriteAllText(_wallpaperSettingsPath, _json.Serialize(settings.Wallpaper), Encoding.UTF8);
+                }
             }
             catch
             {

@@ -75,6 +75,8 @@ namespace DovizWidget.UI
         private readonly WallpaperService _wallpaperService;
         private readonly WidgetSettings _settings;
         private readonly DispatcherTimer _refreshTimer;
+        private readonly DispatcherTimer _wallpaperTimer;
+        private readonly DispatcherTimer _wallpaperDebounceTimer;
 
         private MarketSnapshot _snapshot;
         private AssetType _selectedAsset = AssetType.USD;
@@ -146,6 +148,13 @@ namespace DovizWidget.UI
             _wallpaperService.CaptureOriginalWallpaperIfNeeded(_settings.Wallpaper);
             _settingsService.SaveSettings(_settings);
 
+            // Keep Windows Startup path aligned with the latest running executable if Startup is enabled
+            if (_settingsService.IsStartupEnabled())
+            {
+                string currentExe = System.Reflection.Assembly.GetExecutingAssembly().Location;
+                _settingsService.SetStartupEnabled(true, currentExe);
+            }
+
             ParseInitialSettings();
             InitializeWindow();
             BuildUi();
@@ -155,11 +164,29 @@ namespace DovizWidget.UI
             _refreshTimer.Interval = TimeSpan.FromSeconds(_settings.RefreshSeconds);
             _refreshTimer.Tick += async (s, e) => await RefreshDataAsync(false);
 
+            _wallpaperTimer = new DispatcherTimer();
+            _wallpaperTimer.Interval = TimeSpan.FromSeconds(_settings.Wallpaper.UpdateIntervalSeconds);
+            _wallpaperTimer.Tick += async (s, e) => await OnWallpaperTimerTickAsync();
+
+            _wallpaperDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+            _wallpaperDebounceTimer.Tick += async (s, e) =>
+            {
+                _wallpaperDebounceTimer.Stop();
+                if (_settings.Wallpaper != null && _settings.Wallpaper.Enabled && _snapshot != null)
+                {
+                    await ApplyWallpaperNowAsync(false);
+                }
+            };
+
             Loaded += async (s, e) =>
             {
                 ApplyPinMode();
                 await RefreshDataAsync(true);
                 _refreshTimer.Start();
+                if (_settings.Wallpaper != null && _settings.Wallpaper.Enabled)
+                {
+                    _wallpaperTimer.Start();
+                }
             };
 
             SourceInitialized += OnSourceInitialized;
@@ -267,6 +294,8 @@ namespace DovizWidget.UI
                 return;
             }
             if (_refreshTimer != null) _refreshTimer.Stop();
+            if (_wallpaperTimer != null) _wallpaperTimer.Stop();
+            if (_wallpaperDebounceTimer != null) _wallpaperDebounceTimer.Stop();
             if (_trayIcon != null)
             {
                 _trayIcon.Visible = false;
@@ -1170,7 +1199,7 @@ namespace DovizWidget.UI
 
                 if (_settings.Wallpaper != null && _settings.Wallpaper.Enabled)
                 {
-                    if ((DateTime.Now - _lastWallpaperAppliedAt).TotalSeconds >= _settings.Wallpaper.UpdateIntervalSeconds)
+                    if ((DateTime.Now - _lastWallpaperAppliedAt).TotalSeconds >= (_settings.Wallpaper.UpdateIntervalSeconds - 3))
                     {
                         await ApplyWallpaperNowAsync(false);
                     }
@@ -1192,6 +1221,25 @@ namespace DovizWidget.UI
             {
                 _refreshBtn.IsEnabled = true;
                 _isRefreshing = false;
+            }
+        }
+
+        private async Task OnWallpaperTimerTickAsync()
+        {
+            if (_settings.Wallpaper == null || !_settings.Wallpaper.Enabled)
+            {
+                _wallpaperTimer.Stop();
+                return;
+            }
+
+            // Refresh live data if stale (> 20s) before rendering wallpaper
+            if (_snapshot == null || (DateTime.Now - _snapshot.FetchedAt).TotalSeconds >= 20)
+            {
+                await RefreshDataAsync(false);
+            }
+            else if ((DateTime.Now - _lastWallpaperAppliedAt).TotalSeconds >= (_settings.Wallpaper.UpdateIntervalSeconds - 3))
+            {
+                await ApplyWallpaperNowAsync(false);
             }
         }
 

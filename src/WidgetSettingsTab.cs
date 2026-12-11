@@ -160,10 +160,13 @@ namespace DovizWidget.UI
                 _settingsService.SaveSettings(_settings);
                 if (isChecked)
                 {
+                    _wallpaperTimer.Interval = TimeSpan.FromSeconds(_settings.Wallpaper.UpdateIntervalSeconds);
+                    _wallpaperTimer.Start();
                     Dispatcher.InvokeAsync(async () => await ApplyWallpaperNowAsync(true));
                 }
                 else
                 {
+                    _wallpaperTimer.Stop();
                     UpdateWallpaperStatusLabel();
                 }
             });
@@ -294,6 +297,7 @@ namespace DovizWidget.UI
                 {
                     _settings.Wallpaper.UpdateIntervalSeconds = sec;
                     _settingsService.SaveSettings(_settings);
+                    _wallpaperTimer.Interval = TimeSpan.FromSeconds(sec);
                     UpdateChoiceButtonHighlights();
                     UpdateWallpaperStatusLabel();
                 });
@@ -745,6 +749,11 @@ namespace DovizWidget.UI
             _settingsService.SaveSettings(_settings);
             UpdateChoiceButtonHighlights();
             UpdateWallpaperPreview();
+            if (_settings.Wallpaper != null && _settings.Wallpaper.Enabled && _wallpaperDebounceTimer != null)
+            {
+                _wallpaperDebounceTimer.Stop();
+                _wallpaperDebounceTimer.Start();
+            }
         }
 
         private void UpdateWallpaperPreview()
@@ -785,6 +794,11 @@ namespace DovizWidget.UI
             if (enableAuto)
             {
                 _settings.Wallpaper.Enabled = true;
+                if (_wallpaperTimer != null)
+                {
+                    _wallpaperTimer.Interval = TimeSpan.FromSeconds(_settings.Wallpaper.UpdateIntervalSeconds);
+                    if (!_wallpaperTimer.IsEnabled) _wallpaperTimer.Start();
+                }
                 if (_wpAutoEnableCheck != null)
                 {
                     _suppressSettingsEvents = true;
@@ -817,6 +831,7 @@ namespace DovizWidget.UI
         private void RestoreOriginalWallpaperNow()
         {
             _settings.Wallpaper.Enabled = false;
+            if (_wallpaperTimer != null) _wallpaperTimer.Stop();
             if (_wpAutoEnableCheck != null)
             {
                 _suppressSettingsEvents = true;
